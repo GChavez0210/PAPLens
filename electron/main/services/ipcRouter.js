@@ -154,6 +154,14 @@ class IpcRouter {
           footerPage2: reportData?.report?.footerPage2 || "Page 2 of 2"
         };
 
+        try {
+          const logoPath = this.resolveAssetPath(path.join("Assets", "PL-Light.jpg"));
+          const logoDataUri = `data:image/jpeg;base64,${fs.readFileSync(logoPath).toString("base64")}`;
+          reportData.branding = { ...(reportData.branding || {}), logoDataUri };
+        } catch (err) {
+          console.error("Printable PAPLens logo not found", err);
+        }
+
         if (this.profileDb && reportData && reportData.device) {
           const db = this.profileDb.db;
           const deviceId = db
@@ -161,16 +169,6 @@ class IpcRouter {
             .get(reportData.device.serialNumber)?.id;
 
           if (deviceId) {
-            const logoPath = this.resolveAssetPath(path.join("Assets", "PAPLens Logo Light.png"));
-            let logoDataUri = "";
-            try {
-              logoDataUri = `data:image/png;base64,${fs.readFileSync(logoPath).toString("base64")}`;
-            } catch (err) {
-              console.error("Printable PAPLens logo not found", err);
-            }
-            reportData.header = { logoUrl: logoDataUri };
-            if (logoDataUri) reportData.brand = { logoDataUri };
-
             const windowDays = reportData.report.windowDays || 30;
             let nights;
             if (reportData.report.startDate && reportData.report.endDate) {

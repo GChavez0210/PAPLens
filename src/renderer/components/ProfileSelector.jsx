@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
+import { IconChart, IconMonitor } from "./Icons";
 
-export function ProfileSelector({ onSelect }) {
+export function ProfileSelector({ onSelect, logoSrc }) {
   const [profiles, setProfiles] = useState([]);
   const [isCreating, setIsCreating] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
@@ -61,16 +62,20 @@ export function ProfileSelector({ onSelect }) {
   if (isCreating || profiles.length === 0) {
     return (
       <div className="app-shell profile-screen">
+        <ProfileIntro logoSrc={logoSrc} />
         <div className="panel profile-panel profile-panel-compact">
           <ProfileHeader
-            title="Create Profile"
+            title="Create your profile"
             subtitle="Keep each patient’s therapy data securely separated on this device."
           />
-          <form onSubmit={handleCreate} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          <form onSubmit={handleCreate} className="profile-form">
             <div>
               <label htmlFor="profile-name">Name</label>
               <input
                 id="profile-name"
+                autoComplete="name"
+                autoFocus
+                placeholder="Patient name"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 required
@@ -119,8 +124,9 @@ export function ProfileSelector({ onSelect }) {
 
   return (
     <div className="app-shell profile-screen">
+      <ProfileIntro logoSrc={logoSrc} />
       <div className="panel profile-panel">
-        <ProfileHeader title="Select Profile" subtitle="Choose a local workspace to review therapy data." />
+        <ProfileHeader title="Welcome back" subtitle="Choose a profile to explore your sleep therapy." />
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", maxHeight: "60vh", overflowY: "auto" }}>
           {profiles.map((p) => (
             <div
@@ -182,10 +188,44 @@ export function ProfileSelector({ onSelect }) {
   );
 }
 
+function ProfileIntro({ logoSrc }) {
+  return (
+    <section className="profile-intro">
+      <div className="profile-wordmark">
+        <img src={logoSrc} alt="PAPLens" />
+      </div>
+      <div className="profile-intro-copy">
+        <span className="section-eyebrow">A clearer view of your sleep</span>
+        <h1>
+          Better insight.
+          <br />
+          More restful nights.
+        </h1>
+        <p>A calm space to understand your CPAP therapy and prepare for conversations with your care team.</p>
+        <div className="profile-feature">
+          <IconChart size={22} />
+          <div>
+            <strong>See the bigger picture</strong>
+            <span>Nightly results and long-term therapy trends.</span>
+          </div>
+        </div>
+        <div className="profile-feature">
+          <IconMonitor size={22} />
+          <div>
+            <strong>Your data stays with you</strong>
+            <span>Profiles and therapy data stored on your device.</span>
+          </div>
+        </div>
+      </div>
+      <span className="profile-intro-footer">PAPLens · Sleep therapy workspace</span>
+    </section>
+  );
+}
+
 function ProfileHeader({ title, subtitle }) {
   return (
     <header className="profile-header">
-      <img src={new URL("../../../Assets/PAPLens.ico", import.meta.url).href} alt="" aria-hidden="true" />
+      <img src={new URL("../assets/PLIcon.png", import.meta.url).href} alt="" aria-hidden="true" />
       <div>
         <div className="section-eyebrow">PAPLens clinical workspace</div>
         <h2>{title}</h2>
