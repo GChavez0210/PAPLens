@@ -5,19 +5,37 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws:; object-src 'none'; base-uri 'self';" />
     <title>PAPLens</title>
+    <link rel="icon" href="./Assets/PAPLens.ico" sizes="any" />
+    <script src="/boot-theme.js"></script>
     <style>
       /* The splash runs before the app stylesheet loads, so it carries its own
          copy of the base tokens. Keep these in step with styles.css. */
       :root {
-        color-scheme: dark;
+        color-scheme: light;
+        --boot-bg: #f3f6f8;
+        --boot-logo-bg: #f1f4f5;
+        --boot-text: #203442;
+        --boot-muted: #627582;
+        --boot-border: #e0e8ed;
+        --boot-accent: #176b83;
         font-family: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
-        background: #0f1216;
+        background: var(--boot-bg);
+      }
+
+      :root[data-boot-theme="dark"] {
+        color-scheme: dark;
+        --boot-bg: #0f1216;
+        --boot-logo-bg: #131419;
+        --boot-text: #e9ecef;
+        --boot-muted: #949ca6;
+        --boot-border: #282e35;
+        --boot-accent: #5c9ddb;
       }
 
       body {
         margin: 0;
-        background: #0f1216;
-        color: #e9ecef;
+        background: var(--boot-bg);
+        color: var(--boot-text);
       }
 
       #app-boot-splash {
@@ -38,8 +56,8 @@
         width: min(460px, 100%);
         padding: 40px 32px;
         border-radius: 10px;
-        border: 1px solid #282e35;
-        background: #161a1f;
+        border: 1px solid var(--boot-border);
+        background: var(--boot-logo-bg);
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -51,14 +69,19 @@
         width: 30px;
         height: 30px;
         border-radius: 50%;
-        border: 2px solid #282e35;
-        border-top-color: #5c9ddb;
+        border: 2px solid var(--boot-border);
+        border-top-color: var(--boot-accent);
         animation: boot-spin 0.8s linear infinite;
       }
 
       #app-boot-splash img {
         width: min(280px, 86%);
         height: auto;
+      }
+
+      :root:not([data-boot-theme="dark"]) .splash-logo-dark,
+      :root[data-boot-theme="dark"] .splash-logo-light {
+        display: none;
       }
 
       #app-boot-splash h1 {
@@ -70,7 +93,7 @@
 
       #app-boot-splash p {
         margin: 0;
-        color: #949ca6;
+        color: var(--boot-muted);
         font-size: 0.8125rem;
         line-height: 1.5;
       }
@@ -86,7 +109,8 @@
     <div id="app-boot-splash" aria-hidden="true">
       <div class="boot-card">
         <div class="boot-spinner"></div>
-        <img src="./Assets/PAPLens Logo Dark.png" alt="PAPLens" />
+        <img class="splash-logo-light" src="./Assets/PL-Light.jpg" alt="PAPLens" />
+        <img class="splash-logo-dark" src="./Assets/PL-Dark.jpg" alt="PAPLens" />
         <div>
           <h1>Preparing your therapy data</h1>
           <p>Loading therapy history from the local database.</p>

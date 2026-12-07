@@ -55,9 +55,9 @@ const makePbBarColor = (theme) => (ctx) => pbBarFill(pbBarValue(ctx), theme);
 const makePbBarHoverColor = (theme) => (ctx) => pbHex(pbBarValue(ctx), theme);
 
 const RANGE_OPTIONS = [
-  { value: "7", label: "7" },
-  { value: "30", label: "30" },
-  { value: "90", label: "90" },
+  { value: "7", label: "7 days" },
+  { value: "30", label: "30 days" },
+  { value: "90", label: "90 days" },
   { value: "custom", label: "Custom" }
 ];
 
@@ -186,11 +186,11 @@ export function App() {
   const aboutCloseButtonRef = useRef(null);
   const aboutPreviousFocusRef = useRef(null);
 
-  const [theme, setTheme] = useState(() => localStorage.getItem("paplens-theme") || "dark");
+  const [theme, setTheme] = useState(() => localStorage.getItem("paplens-theme") || "light");
   const bootLogoSrc =
     theme === "light"
-      ? new URL("../../Assets/PAPLens Logo Light.png", import.meta.url).href
-      : new URL("../../Assets/PAPLens Logo Dark.png", import.meta.url).href;
+      ? new URL("../../Assets/PL-Light.jpg", import.meta.url).href
+      : new URL("../../Assets/PL-Dark.jpg", import.meta.url).href;
 
   useEffect(() => {
     if (theme === "light") {
@@ -921,7 +921,7 @@ export function App() {
   }
 
   if (!activeProfile) {
-    return <ProfileSelector onSelect={() => loadCurrentProfile()} />;
+    return <ProfileSelector onSelect={() => loadCurrentProfile()} logoSrc={bootLogoSrc} />;
   }
 
   return (
@@ -964,11 +964,14 @@ export function App() {
               className="app-brand-logo"
               src={
                 theme === "light"
-                  ? new URL("../../Assets/PAPLens Logo Light.png", import.meta.url).href
-                  : new URL("../../Assets/PAPLens Logo Dark.png", import.meta.url).href
+                  ? new URL("../../Assets/PL-Light.jpg", import.meta.url).href
+                  : new URL("../../Assets/PL-Dark.jpg", import.meta.url).href
               }
               alt="PAPLens"
             />
+          </div>
+          <div className="workspace-context">
+            Sleep therapy <span>/</span> Clinical workspace
           </div>
           <div className="nav-controls">
             {deviceInfo.productName &&
@@ -1063,7 +1066,7 @@ export function App() {
         <div className="print-header">
           <div className="print-header-brand">
             <span className="print-brand-logo">
-              <img src={new URL("../../Assets/PAPLens Logo Light.png", import.meta.url).href} alt="PAPLens Logo" />
+              <img src={new URL("../../Assets/PL-Light.jpg", import.meta.url).href} alt="PAPLens Logo" />
             </span>
             <div>
               <h1>Clinical Report</h1>
@@ -1081,13 +1084,21 @@ export function App() {
 
         <div className="clinical-layout">
           <aside className="left-sidebar">
-            <div className="sidebar-section-label">Workspace</div>
-            <nav className="sidebar-nav">
+            <div className="sidebar-patient">
+              <span className="patient-avatar">{(activeProfile.name || "?").charAt(0)}</span>
+              <div>
+                <strong>{activeProfile.name}</strong>
+                <span>Therapy profile</span>
+              </div>
+            </div>
+            <div className="sidebar-section-label">Your workspace</div>
+            <nav className="sidebar-nav" aria-label="Therapy workspace">
               <button
                 className={activeTab === "overview" ? "active" : ""}
                 onClick={() => setActiveTab("overview")}
                 data-label="Overview"
                 aria-label="Overview"
+                aria-current={activeTab === "overview" ? "page" : undefined}
               >
                 <IconDashboard size={20} />
                 <span>Overview</span>
@@ -1097,6 +1108,7 @@ export function App() {
                 onClick={() => setActiveTab("sessions")}
                 data-label="Daily Sessions"
                 aria-label="Daily Sessions"
+                aria-current={activeTab === "sessions" ? "page" : undefined}
               >
                 <IconCalendar size={20} />
                 <span>Daily Sessions</span>
@@ -1106,14 +1118,23 @@ export function App() {
                 onClick={() => setActiveTab("insights")}
                 data-label="Insights"
                 aria-label="Insights"
+                aria-current={activeTab === "insights" ? "page" : undefined}
               >
                 <IconChart size={20} />
                 <span>Analytics</span>
               </button>
             </nav>
+            <div className="sidebar-guide">
+              <IconImport size={22} />
+              <strong>Continue your sleep story</strong>
+              <p>Import your SD card to review your latest nights of therapy.</p>
+              <button className="btn-secondary" onClick={chooseFolder}>
+                Import therapy data
+              </button>
+            </div>
             <div className="sidebar-status" aria-label="Data status">
               <div className="sidebar-status-title">
-                <span className="status-dot" aria-hidden="true" /> Local data
+                <IconMonitor size={15} /> Stored on this device
               </div>
               <p className="status-line">{status}</p>
               <p className="imported-line">{lastImportedLine}</p>
@@ -1128,9 +1149,30 @@ export function App() {
                   <div className="control-row" style={{ marginBottom: "20px" }}>
                     <div className="page-heading">
                       <h2 style={{ margin: 0 }}>Therapy Overview</h2>
+                      <p>Your sleep therapy, at a glance. Review your nights and follow your progress.</p>
                     </div>
                     {renderRangeControls()}
                   </div>
+
+                  {filteredStats.length === 0 && (
+                    <section className="therapy-empty">
+                      <span className="empty-symbol">
+                        <IconMoon size={32} />
+                      </span>
+                      <h2>
+                        {stats.length ? "No nights in this date range" : "Your next step to understanding your sleep"}
+                      </h2>
+                      <p>
+                        {stats.length
+                          ? "Choose another date range to review your therapy."
+                          : "Import a CPAP folder or SD card to see your nightly results, therapy trends, and session details."}
+                      </p>
+                      <button className="btn-primary" onClick={stats.length ? () => setRange("30") : chooseFolder}>
+                        <IconImport size={17} /> {stats.length ? "Show recent nights" : "Import therapy data"}
+                      </button>
+                      <span>Your therapy data stays on this device.</span>
+                    </section>
+                  )}
 
                   {/* SECTION A: Device Info + Therapy Efficacy Overview */}
                   {filteredStats.length > 0 &&
@@ -1295,6 +1337,7 @@ export function App() {
                           <div className="overview-hero-grid">
                             <div className="stability-overview">
                               <div className="hero-score">
+                                <div className="hero-score-label">Therapy stability</div>
                                 <ScoreRing
                                   score={heroScore}
                                   size={128}
@@ -1354,7 +1397,13 @@ export function App() {
                       );
                     })()}
 
-                  <div className="clinical-charts-grid">
+                  {filteredStats.length > 0 && (
+                    <div className="section-head trend-heading">
+                      <h3 className="section-title">Your therapy over time</h3>
+                      <p className="section-note">Explore nightly measurements across the selected period.</p>
+                    </div>
+                  )}
+                  <div className="clinical-charts-grid" hidden={filteredStats.length === 0}>
                     {supportsAHI && (
                       <TrendChart
                         reportKey="ahi"
@@ -1533,8 +1582,8 @@ export function App() {
                 <img
                   src={
                     theme === "light"
-                      ? new URL("../../Assets/PAPLens Logo Light.png", import.meta.url).href
-                      : new URL("../../Assets/PAPLens Logo Dark.png", import.meta.url).href
+                      ? new URL("../../Assets/PL-Light.jpg", import.meta.url).href
+                      : new URL("../../Assets/PL-Dark.jpg", import.meta.url).href
                   }
                   alt="PAPLens"
                 />

@@ -35,7 +35,11 @@ class WindowManager {
         sandbox: true
       },
       title: "PAPLens",
-      icon: this.resolveAssetPath(path.join("Assets", "PAPLens.ico"))
+      icon: this.resolveAssetPath(
+        process.platform === "win32"
+          ? path.join("Assets", "PAPLens.ico")
+          : path.join("src", "renderer", "assets", "PLIcon.png")
+      )
     });
 
     this.mainWindow.on("closed", () => {
