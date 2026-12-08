@@ -1,10 +1,7 @@
 # PAPLens (v2.2.1)
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Assets/PAPLens%20Logo%20Dark.png">
-    <img src="Assets/PAPLens%20Logo%20Light.png" alt="PAPLens Logo" width="420">
-  </picture>
+  <img src="Assets/PL-Dark.jpg" alt="PAPLens Logo" width="420">
 </p>
 
 <p align="center">
