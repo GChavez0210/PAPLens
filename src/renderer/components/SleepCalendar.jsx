@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { isNoDataDay } from "../utils/reportBuilder";
+import { useDialogFocus } from "./useDialogFocus";
 
 function getMonthYearStr(year, month) {
   const date = new Date(Date.UTC(year, month, 1));
@@ -16,8 +17,94 @@ function getAhiClass(record) {
   return "cal-severe";
 }
 
+const SEVERITY_NAMES = {
+  "cal-normal": "Normal",
+  "cal-mild": "Mild",
+  "cal-moderate": "Moderate",
+  "cal-severe": "Severe"
+};
+
+function formatDayName(dateKey) {
+  return new Date(`${dateKey}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC"
+  });
+}
+
+function DayPopover({ day, onClose }) {
+  const dialogRef = useDialogFocus();
+  const noData = isNoDataDay(day);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  return (
+    <div className="day-popover-scrim" onClick={onClose}>
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="day-popover"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="day-popover-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="day-popover-head">
+          <div>
+            <div className="section-eyebrow">Night of</div>
+            <div className="day-popover-date" id="day-popover-title">
+              {day.date}
+            </div>
+          </div>
+          <div className="day-popover-figure">
+            <div className="day-popover-value">{noData ? "\u2014" : Number(day.ahi || 0).toFixed(1)}</div>
+            <div className="day-popover-caption">{noData ? "No therapy data" : "AHI (events/hr)"}</div>
+          </div>
+        </div>
+        <div className="day-popover-grid">
+          {[
+            ["Usage", noData ? "No data" : `${Number(day.usageHours || 0).toFixed(1)} hrs`],
+            ["Leak (P50)", noData ? "\u2014" : `${Number(day.leak50 || 0).toFixed(1)} L/min`],
+            ["Pressure", noData ? "\u2014" : `${Number(day.pressure || 0).toFixed(1)} cmH\u2082O`],
+            [
+              "Score",
+              noData
+                ? "Excluded"
+                : day.therapy_stability_score == null
+                  ? "N/A"
+                  : Math.round(day.therapy_stability_score)
+            ]
+          ].map(([k, v]) => (
+            <div key={k}>
+              <div className="section-eyebrow">{k}</div>
+              <strong>{v}</strong>
+            </div>
+          ))}
+        </div>
+        {noData && (
+          <p className="day-popover-note">
+            Usage was recorded as 0.0 hours for this date, so it is marked as no data for therapy metrics while still
+            counting toward usage-based measures such as adherence.
+          </p>
+        )}
+        <button type="button" className="btn-secondary day-popover-dismiss" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function SleepCalendar({ data }) {
   const [selectedDay, setSelectedDay] = useState(null);
+  const closePopover = useCallback(() => setSelectedDay(null), []);
 
   const monthsGrid = useMemo(() => {
     if (!data || data.length === 0) return [];
@@ -128,18 +215,26 @@ export function SleepCalendar({ data }) {
                     ? `${dayItem.date}: No data`
                     : `${dayItem.date}: AHI ${Number(record.ahi || 0).toFixed(1)}`;
 
+                const className = `calendar-day ${statusClass} ${selectedDay?.date === dayItem.date ? "is-selected" : ""}`;
+
+                if (!hasRecord) {
+                  return <div key={dayItem.date} className={className} title={title} />;
+                }
+
+                const summaryText =
+                  noData || statusClass === "cal-nodata"
+                    ? "No data"
+                    : `AHI ${Number(record.ahi).toFixed(1)}, ${SEVERITY_NAMES[statusClass]}`;
+
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={dayItem.date}
-                    className={`calendar-day ${statusClass} ${selectedDay?.date === dayItem.date ? "is-selected" : ""}`}
+                    className={className}
                     title={title}
-                    onClick={() => {
-                      if (hasRecord) {
-                        setSelectedDay(selectedDay?.date === dayItem.date ? null : record);
-                      } else {
-                        setSelectedDay(null);
-                      }
-                    }}
+                    aria-label={`${formatDayName(dayItem.date)}, ${summaryText}`}
+                    aria-haspopup="dialog"
+                    onClick={() => setSelectedDay(record)}
                   />
                 );
               })}
@@ -148,55 +243,7 @@ export function SleepCalendar({ data }) {
         ))}
       </div>
 
-      {selectedDay &&
-        (() => {
-          const noData = isNoDataDay(selectedDay);
-          return (
-            <div className="day-popover-scrim" onClick={() => setSelectedDay(null)}>
-              <div className="day-popover" onClick={(e) => e.stopPropagation()}>
-                <div className="day-popover-head">
-                  <div>
-                    <div className="section-eyebrow">Night of</div>
-                    <div className="day-popover-date">{selectedDay.date}</div>
-                  </div>
-                  <div className="day-popover-figure">
-                    <div className="day-popover-value">
-                      {noData ? "\u2014" : Number(selectedDay.ahi || 0).toFixed(1)}
-                    </div>
-                    <div className="day-popover-caption">{noData ? "No therapy data" : "AHI (events/hr)"}</div>
-                  </div>
-                </div>
-                <div className="day-popover-grid">
-                  {[
-                    ["Usage", noData ? "No data" : `${Number(selectedDay.usageHours || 0).toFixed(1)} hrs`],
-                    ["Leak (P50)", noData ? "\u2014" : `${Number(selectedDay.leak50 || 0).toFixed(1)} L/min`],
-                    ["Pressure", noData ? "\u2014" : `${Number(selectedDay.pressure || 0).toFixed(1)} cmH\u2082O`],
-                    [
-                      "Score",
-                      noData
-                        ? "Excluded"
-                        : selectedDay.therapy_stability_score == null
-                          ? "N/A"
-                          : Math.round(selectedDay.therapy_stability_score)
-                    ]
-                  ].map(([k, v]) => (
-                    <div key={k}>
-                      <div className="section-eyebrow">{k}</div>
-                      <strong>{v}</strong>
-                    </div>
-                  ))}
-                </div>
-                {noData && (
-                  <p className="day-popover-note">
-                    Usage was recorded as 0.0 hours for this date, so it is marked as no data for therapy metrics while
-                    still counting toward usage-based measures such as adherence.
-                  </p>
-                )}
-                <div className="day-popover-dismiss">Click outside to close</div>
-              </div>
-            </div>
-          );
-        })()}
+      {selectedDay && <DayPopover day={selectedDay} onClose={closePopover} />}
     </div>
   );
 }

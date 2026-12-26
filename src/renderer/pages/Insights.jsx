@@ -11,6 +11,7 @@ import { EventTypeSplitChart } from "../components/charts/EventTypeSplitChart";
 import { FlowLimitationChart } from "../components/charts/FlowLimitationChart";
 import { PressureHistogramChart } from "../components/charts/PressureHistogramChart";
 import { PeriodicBreathingCard } from "../components/charts/PeriodicBreathingCard";
+import { parseLocalDate } from "../utils/localDate";
 
 // Each finding carries a clinical tone, not a decorative colour. The tone
 // drives one border rule and one icon tint; the card surface stays neutral.
@@ -514,11 +515,11 @@ export function Insights({ range = "30", customFrom = "", customTo = "" }) {
               {(() => {
                 // Weekend vs weekday AHI and usage comparison
                 const weekendDays = analyzed.filter((d) => {
-                  const dow = new Date(d.night_date).getDay();
+                  const dow = parseLocalDate(d.night_date).getDay();
                   return dow === 0 || dow === 6;
                 });
                 const weekdayDays = analyzed.filter((d) => {
-                  const dow = new Date(d.night_date).getDay();
+                  const dow = parseLocalDate(d.night_date).getDay();
                   return dow >= 1 && dow <= 5;
                 });
                 const wkndAhi =

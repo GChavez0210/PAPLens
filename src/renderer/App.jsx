@@ -36,7 +36,7 @@ import {
 } from "./utils/reportBuilder";
 import { toMetricNumber } from "./utils/therapyMetrics";
 import { PB_SIGNIFICANT_PCT, pbBarFill, pbHex } from "./utils/periodicBreathing";
-import { downsampleIndices } from "./utils/downsample";
+import { insertTrendGaps, sampleTrendIndices } from "./utils/chartGaps";
 import { seriesPalette, statusColors, withAlpha } from "./charts/chartTheme";
 import { AHI_MILD, AHI_MODERATE, LEAK_HIGH, USAGE_COMPLIANCE_HOURS } from "./constants";
 import { ThemeContext } from "./ThemeContext";
@@ -378,8 +378,9 @@ export function App() {
   const priorUsageTrackedStats = useMemo(() => filterUsageTrackedDays(priorRangeStats), [priorRangeStats]);
 
   const trendsData = useMemo(() => {
+    const trendNights = insertTrendGaps(filteredStats);
     const toTrendValue = (day, selector) => (hasTherapyData(day) ? selector(day) : null);
-    const ahiArr = filteredStats.map((d) => toTrendValue(d, (day) => day.ahi));
+    const ahiArr = trendNights.map((d) => toTrendValue(d, (day) => day.ahi));
     // Compute rolling averages BEFORE downsampling so they remain accurate
     const rolling7 = ahiArr.map((_, i) => {
       const slice = ahiArr
@@ -389,32 +390,33 @@ export function App() {
       if (!slice.length) return null;
       return parseFloat((slice.reduce((a, b) => a + b, 0) / slice.length).toFixed(2));
     });
-    const n = filteredStats.length;
+    const n = trendNights.length;
 
     const allSeries = {
-      labels: filteredStats.map((d) => d.date),
+      labels: trendNights.map((d) => d.date),
+      noData: trendNights.map((d) => !hasTherapyData(d)),
       ahi: ahiArr,
-      ai: filteredStats.map((d) => toTrendValue(d, (day) => day.ai)),
-      hi: filteredStats.map((d) => toTrendValue(d, (day) => day.hi)),
-      cai: filteredStats.map((d) => toTrendValue(d, (day) => day.cai)),
-      usage: filteredStats.map((d) => toTrendValue(d, (day) => day.usageHours)),
-      leak50: filteredStats.map((d) => toTrendValue(d, (day) => day.leak50)),
-      leak95: filteredStats.map((d) => toTrendValue(d, (day) => day.leak95)),
-      pressure: filteredStats.map((d) => toTrendValue(d, (day) => day.pressure)),
-      maxPressure: filteredStats.map((d) => toTrendValue(d, (day) => day.maxPressure)),
-      pressureVarIndex: filteredStats.map((d) =>
+      ai: trendNights.map((d) => toTrendValue(d, (day) => day.ai)),
+      hi: trendNights.map((d) => toTrendValue(d, (day) => day.hi)),
+      cai: trendNights.map((d) => toTrendValue(d, (day) => day.cai)),
+      usage: trendNights.map((d) => toTrendValue(d, (day) => day.usageHours)),
+      leak50: trendNights.map((d) => toTrendValue(d, (day) => day.leak50)),
+      leak95: trendNights.map((d) => toTrendValue(d, (day) => day.leak95)),
+      pressure: trendNights.map((d) => toTrendValue(d, (day) => day.pressure)),
+      maxPressure: trendNights.map((d) => toTrendValue(d, (day) => day.maxPressure)),
+      pressureVarIndex: trendNights.map((d) =>
         toTrendValue(d, (day) => parseFloat(((day.maxPressure || 0) - (day.pressure || 0)).toFixed(2)))
       ),
-      minVent50: filteredStats.map((d) => toTrendValue(d, (day) => day.minVent50)),
-      minVent95: filteredStats.map((d) => toTrendValue(d, (day) => day.minVent95)),
-      tidVol50: filteredStats.map((d) => toTrendValue(d, (day) => day.tidVol50)),
-      tidVol95: filteredStats.map((d) => toTrendValue(d, (day) => day.tidVol95)),
-      respRate: filteredStats.map((d) => toTrendValue(d, (day) => day.respRate50)),
-      spo2: filteredStats.map((d) => toTrendValue(d, (day) => day.spo2Avg)),
-      pulse: filteredStats.map((d) => toTrendValue(d, (day) => day.pulseAvg)),
+      minVent50: trendNights.map((d) => toTrendValue(d, (day) => day.minVent50)),
+      minVent95: trendNights.map((d) => toTrendValue(d, (day) => day.minVent95)),
+      tidVol50: trendNights.map((d) => toTrendValue(d, (day) => day.tidVol50)),
+      tidVol95: trendNights.map((d) => toTrendValue(d, (day) => day.tidVol95)),
+      respRate: trendNights.map((d) => toTrendValue(d, (day) => day.respRate50)),
+      spo2: trendNights.map((d) => toTrendValue(d, (day) => day.spo2Avg)),
+      pulse: trendNights.map((d) => toTrendValue(d, (day) => day.pulseAvg)),
       // Deliberately not zero-filled downstream: a device or parser that never
       // reports PB must show a gap, not a flat 0% line implying it measured none.
-      pb: filteredStats.map((d) => toTrendValue(d, (day) => day.pbPct)),
+      pb: trendNights.map((d) => toTrendValue(d, (day) => day.pbPct)),
       rolling7Ahi: rolling7,
       ahiThreshold: Array(n).fill(5),
       leakThreshold: Array(n).fill(24),
@@ -423,10 +425,11 @@ export function App() {
 
     // Downsample long ranges to keep chart rendering snappy
     if (n > 400) {
-      const indices = downsampleIndices(n, 300);
+      const indices = sampleTrendIndices(allSeries.noData, 300);
       const pick = (arr) => Array.from(indices, (i) => arr[i]);
       return {
         labels: pick(allSeries.labels),
+        noData: pick(allSeries.noData),
         ahi: pick(allSeries.ahi),
         ai: pick(allSeries.ai),
         hi: pick(allSeries.hi),
@@ -456,10 +459,6 @@ export function App() {
   }, [filteredStats]);
 
   const overviewChartDatasets = useMemo(() => {
-    // Missing/no-therapy days come through as null. Drop the metric lines to the
-    // baseline (0) on those days instead of leaving broken gaps. Rolling averages
-    // and constant threshold lines are intentionally left as-is.
-    const zf = (arr) => (arr || []).map((value) => (value == null ? 0 : value));
     // Series colours and clinical-threshold colours are separate vocabularies:
     // a palette hue identifies a metric, a status hue marks a limit.
     const palette = seriesPalette(theme);
@@ -475,14 +474,14 @@ export function App() {
       ahi: [
         {
           label: "Total AHI",
-          data: zf(trendsData.ahi),
+          data: trendsData.ahi,
           borderColor: palette.clay,
           fill: true,
           backgroundColor: withAlpha(palette.clay, 0.12)
         },
-        { label: "Central (CAI)", data: zf(trendsData.cai), borderColor: palette.ochre },
-        { label: "Obstructive (OAI/AI)", data: zf(trendsData.ai), borderColor: palette.blue },
-        { label: "Hypopnea (HI)", data: zf(trendsData.hi), borderColor: palette.plum },
+        { label: "Central (CAI)", data: trendsData.cai, borderColor: palette.ochre },
+        { label: "Obstructive (OAI/AI)", data: trendsData.ai, borderColor: palette.blue },
+        { label: "Hypopnea (HI)", data: trendsData.hi, borderColor: palette.plum },
         {
           label: "7-Day Avg",
           data: trendsData.rolling7Ahi,
@@ -494,10 +493,10 @@ export function App() {
         { ...limit, label: `AHI = ${AHI_MILD} Threshold`, data: trendsData.ahiThreshold }
       ],
       leak: [
-        { label: "Maximum Leak (95th)", data: zf(trendsData.leak95), borderColor: palette.clay, borderDash: [5, 5] },
+        { label: "Maximum Leak (95th)", data: trendsData.leak95, borderColor: palette.clay, borderDash: [5, 5] },
         {
           label: "Median Leak",
-          data: zf(trendsData.leak50),
+          data: trendsData.leak50,
           borderColor: palette.blue,
           fill: true,
           backgroundColor: withAlpha(palette.blue, 0.14)
@@ -505,32 +504,32 @@ export function App() {
         { ...limit, label: `${LEAK_HIGH} L/min Critical Limit`, data: trendsData.leakThreshold }
       ],
       pressure: [
-        { label: "95th Percentile", data: zf(trendsData.maxPressure), borderColor: palette.ochre },
+        { label: "95th Percentile", data: trendsData.maxPressure, borderColor: palette.ochre },
         {
           label: "Median Delivery",
-          data: zf(trendsData.pressure),
+          data: trendsData.pressure,
           borderColor: palette.sage,
           fill: true,
           backgroundColor: withAlpha(palette.sage, 0.14)
         },
         {
           label: "Variability Index (P95-P50)",
-          data: zf(trendsData.pressureVarIndex),
+          data: trendsData.pressureVarIndex,
           borderColor: palette.plum,
           borderDash: [3, 3],
           pointRadius: 0
         }
       ],
       flow: [
-        { label: "Min Vent 95%", data: zf(trendsData.minVent95), borderColor: palette.plum, tension: 0.3 },
-        { label: "Min Vent 50%", data: zf(trendsData.minVent50), borderColor: palette.blue, tension: 0.3 },
-        { label: "Resp Rate", data: zf(trendsData.respRate), borderColor: palette.ochre, yAxisID: "y1" }
+        { label: "Min Vent 95%", data: trendsData.minVent95, borderColor: palette.plum, tension: 0.3 },
+        { label: "Min Vent 50%", data: trendsData.minVent50, borderColor: palette.blue, tension: 0.3 },
+        { label: "Resp Rate", data: trendsData.respRate, borderColor: palette.ochre, yAxisID: "y1" }
       ],
       tidal: [
-        { label: "Upper Bound (95%)", data: zf(trendsData.tidVol95), borderColor: palette.ochre, borderDash: [5, 5] },
+        { label: "Upper Bound (95%)", data: trendsData.tidVol95, borderColor: palette.ochre, borderDash: [5, 5] },
         {
           label: "Median Efficacy",
-          data: zf(trendsData.tidVol50),
+          data: trendsData.tidVol50,
           borderColor: palette.plum,
           fill: true,
           backgroundColor: withAlpha(palette.plum, 0.1)
@@ -539,7 +538,7 @@ export function App() {
       usage: [
         {
           label: "Usage Hours",
-          data: zf(trendsData.usage),
+          data: trendsData.usage,
           backgroundColor: withAlpha(palette.sage, 0.55),
           hoverBackgroundColor: palette.sage
         }
@@ -1117,7 +1116,7 @@ export function App() {
                 className={activeTab === "insights" ? "active" : ""}
                 onClick={() => setActiveTab("insights")}
                 data-label="Insights"
-                aria-label="Insights"
+                aria-label="Analytics"
                 aria-current={activeTab === "insights" ? "page" : undefined}
               >
                 <IconChart size={20} />
@@ -1409,6 +1408,7 @@ export function App() {
                         reportKey="ahi"
                         title="AHI (Events/hr)"
                         labels={trendsData.labels}
+                        noData={trendsData.noData}
                         datasets={overviewChartDatasets.ahi}
                       />
                     )}
@@ -1418,6 +1418,7 @@ export function App() {
                         reportKey="leak"
                         title="Leak (L/min) & Percentiles"
                         labels={trendsData.labels}
+                        noData={trendsData.noData}
                         datasets={overviewChartDatasets.leak}
                       />
                     )}
@@ -1426,6 +1427,7 @@ export function App() {
                       reportKey="pressure"
                       title="Pressure Therapy Dynamics"
                       labels={trendsData.labels}
+                      noData={trendsData.noData}
                       datasets={overviewChartDatasets.pressure}
                     />
 
@@ -1434,6 +1436,7 @@ export function App() {
                         reportKey="flow"
                         title="Respiratory Flow Limitations"
                         labels={trendsData.labels}
+                        noData={trendsData.noData}
                         datasets={overviewChartDatasets.flow}
                       />
                     )}
@@ -1443,6 +1446,7 @@ export function App() {
                         reportKey="tidal"
                         title="Tidal Volume Variances"
                         labels={trendsData.labels}
+                        noData={trendsData.noData}
                         datasets={overviewChartDatasets.tidal}
                       />
                     )}
@@ -1452,6 +1456,7 @@ export function App() {
                       title="Compliance Usage Hours"
                       type="bar"
                       labels={trendsData.labels}
+                      noData={trendsData.noData}
                       datasets={overviewChartDatasets.usage}
                     />
 
@@ -1470,6 +1475,7 @@ export function App() {
                         title="Periodic Breathing (% of Night)"
                         type="bar"
                         labels={trendsData.labels}
+                        noData={trendsData.noData}
                         datasets={overviewChartDatasets.pb}
                       />
                     )}
