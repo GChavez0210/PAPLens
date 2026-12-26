@@ -35,6 +35,7 @@ import {
   isNoDataDay
 } from "./utils/reportBuilder";
 import { toMetricNumber } from "./utils/therapyMetrics";
+import { overviewVerdict } from "./utils/overviewVerdict";
 import { PB_SIGNIFICANT_PCT, pbBarFill, pbHex } from "./utils/periodicBreathing";
 import { insertTrendGaps, sampleTrendIndices } from "./utils/chartGaps";
 import { seriesPalette, statusColors, withAlpha } from "./charts/chartTheme";
@@ -1303,19 +1304,14 @@ export function App() {
                       } else if (leakDelta != null && leakDelta > 2) {
                         leakNote = `Median leak averaged ${avgLeak.toFixed(1)} L/min, up ${leakDelta.toFixed(1)} from the prior period — worth checking the mask seal.`;
                       }
-                      let tone = "good";
-                      let toneLabel = "On track";
-                      if (avgAhi != null && avgAhi > AHI_MODERATE) {
-                        tone = "bad";
-                        toneLabel = "High residual AHI";
-                      } else if (
-                        (nights > 0 && controlled / nights < 0.7) ||
-                        leakNote ||
-                        (avgUsage != null && avgUsage < USAGE_COMPLIANCE_HOURS)
-                      ) {
-                        tone = "warn";
-                        toneLabel = "Needs attention";
-                      }
+                      const { tone, label: toneLabel } = overviewVerdict({
+                        avgAhi,
+                        avgUsage,
+                        nights,
+                        controlledNights: controlled,
+                        hasLeakNote: !!leakNote,
+                        lastNightLeak95: toMetricNumber(lastNight?.leak_p95)
+                      });
 
                       return (
                         <>
