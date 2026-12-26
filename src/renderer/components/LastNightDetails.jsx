@@ -1,3 +1,4 @@
+import { LEAK_HIGH } from "../constants";
 import { toMetricNumber } from "../utils/therapyMetrics";
 import { PB_SEVERE_PCT, PB_SIGNIFICANT_PCT, pbSeverity, pbStatusClass } from "../utils/periodicBreathing";
 
@@ -66,7 +67,7 @@ const SCORE_INFO = {
   },
   leak: {
     what: "Tracks peak mask leak (95th percentile). High leak lets pressure escape and can leave events untreated.",
-    rule: "Deductions begin above 10 L/min and accelerate past the 24 L/min clinical limit.",
+    rule: `Deductions begin above 10 L/min and accelerate past the ${LEAK_HIGH} L/min clinical limit.`,
     value: (d) => {
       const v = toMetricNumber(d.leak_p95 ?? d.leak_p50);
       return v === null || v <= 0 ? null : `Peak leak was ${v.toFixed(1)} L/min.`;
@@ -217,6 +218,7 @@ export function LastNightDetails({ data }) {
   // Leak p95 — treat 0 as no-data
   const leak95Val = toMetricNumber(data.leak_p95);
   const leak95Display = leak95Val !== null && leak95Val > 0 ? leak95Val : null;
+  const hasElevatedLeak = leak95Display !== null && leak95Display >= LEAK_HIGH;
 
   const pAhi = scoreDetails.penaltyAhi ?? null;
   const pLeak = scoreDetails.penaltyLeak ?? null;
@@ -226,7 +228,7 @@ export function LastNightDetails({ data }) {
 
   const hasAlerts =
     outliers.length > 0 ||
-    (leak95Display !== null && leak95Display >= 24) ||
+    hasElevatedLeak ||
     (toMetricNumber(data.ahi_total) !== null && data.ahi_total > 5) ||
     (toMetricNumber(data.usage_hours) !== null && data.usage_hours < 4);
 
@@ -292,12 +294,12 @@ export function LastNightDetails({ data }) {
                   <div className="alert-flag-body">{describeFlagInSidebar(o.metric, o.z)}</div>
                 </div>
               ))}
-            {leak95Display !== null && leak95Display >= 24 && (
+            {hasElevatedLeak && (
               <div className="alert-flag alert-flag-warning">
                 <div className="alert-flag-title">Elevated mask leak</div>
                 <div className="alert-flag-body">
-                  Peak leak ({leak95Display.toFixed(1)} L/min) exceeded the 24 L/min clinical threshold. This reduces
-                  effective pressure delivery and may allow unresolved events during the night.
+                  Peak leak ({leak95Display.toFixed(1)} L/min) exceeded the {LEAK_HIGH} L/min clinical threshold. This
+                  reduces effective pressure delivery and may allow unresolved events during the night.
                 </div>
               </div>
             )}
