@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Chart, registerables } from "chart.js";
 import { useTheme } from "../ThemeContext";
 import { baseLegend, baseScales, baseTooltip } from "./chartTheme";
+import { isolatedPointRadius } from "../utils/chartGaps";
 
 Chart.register(...registerables);
 
@@ -47,13 +48,14 @@ function normalizeDatasets(datasets, isExpanded, type) {
 
     const reference = isReferenceDataset(dataset);
     const showPoints = !reference && isExpanded;
+    const basePointRadius = dataset.pointRadius ?? (showPoints ? 2.4 : 0);
     return {
       pointHitRadius: 10,
       spanGaps: false,
       fill: dataset.fill ?? false,
       ...dataset,
       borderDash: dataset.borderDash,
-      pointRadius: dataset.pointRadius ?? (showPoints ? 2.4 : 0),
+      pointRadius: reference ? basePointRadius : isolatedPointRadius(dataset.data || [], basePointRadius),
       pointHoverRadius: dataset.pointHoverRadius ?? (reference ? 0 : 4.5),
       borderWidth: dataset.borderWidth ?? (reference ? 1.4 : 2.25),
       tension: dataset.tension ?? (reference ? 0 : 0.28)
@@ -61,11 +63,13 @@ function normalizeDatasets(datasets, isExpanded, type) {
   });
 }
 
-function TrendChartComponent({ title, labels, datasets, type = "line", options = {}, reportKey }) {
+function TrendChartComponent({ title, labels, datasets, noData, type = "line", options = {}, reportKey }) {
   const theme = useTheme();
   const [isExpanded, setIsExpanded] = useState(false);
   const canvasRef = useRef(null);
   const chartRef = useRef(null);
+  // A chart that bridges gaps (oximetry) has no blank spaces to explain.
+  const hasNoDataNights = !!noData?.some(Boolean) && !datasets.some((d) => d.spanGaps);
 
   const chartOptions = useMemo(() => {
     const fontSize = isExpanded ? 13 : 11;
@@ -102,7 +106,17 @@ function TrendChartComponent({ title, labels, datasets, type = "line", options =
       plugins: {
         title: { display: false },
         legend: baseLegend(theme, { fontSize }),
-        tooltip: baseTooltip(theme)
+        tooltip: {
+          ...baseTooltip(theme),
+          callbacks: {
+            ...baseTooltip(theme).callbacks,
+            title: (items) => {
+              const item = items[0];
+              if (!item) return "";
+              return noData?.[item.dataIndex] ? `${item.label} · No therapy data` : item.label;
+            }
+          }
+        }
       }
     };
 
@@ -130,12 +144,15 @@ function TrendChartComponent({ title, labels, datasets, type = "line", options =
     }
 
     return mergedOptions;
-  }, [datasets, isExpanded, options, theme]);
+  }, [datasets, isExpanded, noData, options, theme]);
 
-  const chartData = useMemo(() => ({
-    labels,
-    datasets: normalizeDatasets(datasets, isExpanded, type)
-  }), [datasets, isExpanded, labels, type]);
+  const chartData = useMemo(
+    () => ({
+      labels,
+      datasets: normalizeDatasets(datasets, isExpanded, type)
+    }),
+    [datasets, isExpanded, labels, type]
+  );
 
   useEffect(() => {
     if (!isExpanded) return undefined;
@@ -199,8 +216,13 @@ function TrendChartComponent({ title, labels, datasets, type = "line", options =
       >
         <h3 onClick={(e) => isExpanded && e.stopPropagation()}>{title}</h3>
         <div className="canvas-container" onClick={(e) => isExpanded && e.stopPropagation()}>
-          <canvas ref={canvasRef} role="img" aria-label={title} />
+          <canvas
+            ref={canvasRef}
+            role="img"
+            aria-label={hasNoDataNights ? `${title}. Nights with no therapy data are left blank.` : title}
+          />
         </div>
+        {hasNoDataNights && <p className="chart-gap-note">Blank spaces: no therapy data</p>}
       </div>
     </>
   );

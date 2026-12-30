@@ -11,6 +11,7 @@ import {
 } from "../charts/chartTheme";
 import { glossaryForEvent, glossaryForPB } from "../charts/eventGlossary";
 import { ChartInfoPopover } from "./charts/ChartInfoPopover";
+import { useDialogFocus } from "./useDialogFocus";
 
 const MAX_POINTS = 1800;
 // Smallest zoom window (minutes) for the daily session graphs.
@@ -825,6 +826,7 @@ export function SessionGraphsModal({ sessions = [], theme, onClose }) {
   const [zoomRange, setZoomRange] = useState(null);
   // Pinned marker explanation: { content, anchor } | null.
   const [popover, setPopover] = useState(null);
+  const dialogRef = useDialogFocus();
 
   const handlePointClick = useCallback((content, anchor) => {
     setPopover(content ? { content, anchor } : null);
@@ -1065,6 +1067,8 @@ export function SessionGraphsModal({ sessions = [], theme, onClose }) {
   return (
     <div className="session-modal-backdrop" onClick={onClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="session-modal"
         role="dialog"
         aria-modal="true"

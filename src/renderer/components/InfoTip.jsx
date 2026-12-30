@@ -4,7 +4,7 @@
  */
 export function InfoTip({ text }) {
   return (
-    <span className="info-tip" tabIndex={0} data-tip={text} aria-label={text}>
+    <button type="button" className="info-tip" data-tip={text} aria-label={text}>
       <svg
         width="13"
         height="13"
@@ -21,6 +21,6 @@ export function InfoTip({ text }) {
         <path d="M12 16v-4" />
         <path d="M12 8h.01" />
       </svg>
-    </span>
+    </button>
   );
 }

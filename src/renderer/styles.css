@@ -37,6 +37,7 @@
   --ok-soft: rgba(88, 189, 138, 0.13);
   --watch: #d9a548;
   --watch-soft: rgba(217, 165, 72, 0.13);
+  --tier-suboptimal-text: #cf8450;
   --alert: #e8827b;
   --alert-soft: rgba(232, 130, 123, 0.13);
 
@@ -124,7 +125,7 @@
 
   --text: #203442;
   --text-2: #445a68;
-  --muted: #627582;
+  --muted: #566873;
 
   --border: #e0e8ed;
   --border-strong: #c6cdd5;
@@ -139,6 +140,7 @@
   --ok-soft: rgba(29, 122, 79, 0.085);
   --watch: #8d5e08;
   --watch-soft: rgba(141, 94, 8, 0.095);
+  --tier-suboptimal-text: #984a20;
   --alert: #b3261e;
   --alert-soft: rgba(179, 38, 30, 0.075);
 
@@ -152,7 +154,7 @@
   --elev-2: 0 18px 52px rgba(23, 30, 40, 0.16);
   --overlay-scrim: rgba(30, 38, 48, 0.42);
 
-  --cyan: #2f8c92;
+  --cyan: #24757a;
   --hover-bg: rgba(16, 24, 34, 0.04);
   --table-hover: rgba(16, 24, 34, 0.03);
   --row-alt: rgba(16, 24, 34, 0.018);
@@ -1285,7 +1287,17 @@ button.nav-chip:hover {
 
 .canvas-container {
   position: relative;
-  height: calc(100% - 28px);
+  height: 240px;
+}
+
+.clinical-charts-grid .chart-card:first-child:not(.expanded) .canvas-container {
+  height: 320px;
+}
+
+.chart-gap-note {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
 }
 
 .chart-card.expanded {
@@ -1312,6 +1324,8 @@ button.nav-chip:hover {
 
 .chart-card.expanded .canvas-container {
   flex: 1;
+  height: auto;
+  min-height: 0;
 }
 
 .chart-backdrop {
@@ -1396,7 +1410,7 @@ button.nav-chip:hover {
 }
 
 .badge-t4 {
-  color: var(--sev-3);
+  color: var(--tier-suboptimal-text);
 }
 
 .badge-t5 {
@@ -2006,6 +2020,8 @@ button.nav-chip:hover {
 }
 
 .cal-swatch {
+  position: relative;
+  forced-color-adjust: none;
   width: 9px;
   height: 9px;
   border-radius: 2px;
@@ -2051,7 +2067,13 @@ button.nav-chip:hover {
 }
 
 .calendar-day {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
   aspect-ratio: 1;
+  forced-color-adjust: none;
   border-radius: 2px;
   cursor: pointer;
   transition: opacity var(--speed) var(--ease);
@@ -2092,6 +2114,50 @@ button.nav-chip:hover {
 
 .cal-nodata {
   background: var(--sev-0);
+}
+
+/* Severity must not rely on colour: one dot (mild), a bar (moderate), a cross
+   (severe), an outline (no data). The light halo keeps marks readable on every
+   ramp step in both themes. */
+.calendar-day.cal-mild::after,
+.calendar-day.cal-moderate::after,
+.calendar-day.cal-severe::after,
+.cal-swatch.cal-mild::after,
+.cal-swatch.cal-moderate::after,
+.cal-swatch.cal-severe::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #101418;
+  box-shadow: 0 0 0 1px #fff;
+}
+
+.cal-mild::after {
+  width: 3px;
+  height: 3px;
+  border-radius: var(--radius-full);
+}
+
+.cal-moderate::after {
+  width: 60%;
+  height: 2px;
+}
+
+.calendar-day.cal-severe::after,
+.cal-swatch.cal-severe::after {
+  width: 70%;
+  height: 70%;
+  box-shadow: none;
+  background:
+    linear-gradient(45deg, transparent 42%, #101418 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, #101418 42% 58%, transparent 58%);
+}
+
+.calendar-day.cal-nodata:not(.empty),
+.cal-swatch.cal-nodata {
+  box-shadow: inset 0 0 0 1px var(--muted);
 }
 
 /* Night dots (timeline strip) share the severity ramp. */
@@ -2218,9 +2284,10 @@ button.nav-chip:hover {
 }
 
 .day-popover-dismiss {
+  width: 100%;
+  justify-content: center;
   margin-top: var(--space-4);
-  color: var(--muted);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   text-align: center;
 }
 
@@ -2354,6 +2421,15 @@ tbody tr:hover {
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  /* 24px hit area without changing the row height the 13px glyph had. */
+  margin: -5px -5px -5px -1px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   vertical-align: middle;
   color: var(--muted);
   cursor: help;
@@ -3614,6 +3690,19 @@ tbody tr:hover {
   }
 }
 
+.cc-open {
+  margin-top: var(--space-3);
+}
+
+@media (forced-colors: active) {
+  .btn-range.active,
+  .sidebar-nav button.active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
 /* ── Responsive ──────────────────────────────────────────────────────────── */
 @media (min-width: 1500px) {
   .clinical-charts-grid {
@@ -3899,7 +3988,7 @@ tbody tr:hover {
   }
 
   .chart-card {
-    height: 300px;
+    height: auto;
     margin-bottom: 20px;
     border: none !important;
     background: transparent !important;

@@ -85,7 +85,10 @@ export function ClinicalSummaryCard({ night, onSelect, isSelected }) {
   return (
     <div
       className={`clinical-card ${noData ? "clinical-card-nodata" : ""} ${isSelected ? "selected-card" : ""}`}
-      onClick={() => onSelect && onSelect(night)}
+      onClick={(event) => {
+        event.currentTarget.querySelector(".cc-open")?.focus();
+        onSelect?.(night);
+      }}
       style={{ cursor: onSelect ? "pointer" : "default" }}
     >
       <div className="cc-header">
@@ -159,6 +162,22 @@ export function ClinicalSummaryCard({ night, onSelect, isSelected }) {
           <span>penalty</span>
         </div>
       </div>
+
+      {onSelect && !noData && (
+        <button
+          type="button"
+          className="btn-secondary cc-open"
+          aria-label={`View graphs for ${night.date}`}
+          aria-haspopup="dialog"
+          onClick={(e) => {
+            e.stopPropagation();
+            e.currentTarget.focus();
+            onSelect(night);
+          }}
+        >
+          View graphs
+        </button>
+      )}
 
       <div className={`cc-footer ${noData ? "cc-footer-nodata" : ""}`}>
         {noData
